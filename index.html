@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 文字生成图片智能体</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f6f8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            width: 90%;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 1.5rem;
+        }
+
+        textarea {
+            width: 100%;
+            height: 100px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            resize: none;
+            box-sizing: border-box;
+            margin-bottom: 1rem;
+        }
+
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        #result-area {
+            margin-top: 20px;
+            min-height: 200px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 2px dashed #eee;
+            border-radius: 8px;
+            position: relative;
+        }
+
+        #result-area img {
+            max-width: 100%;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .loading {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .error {
+            color: #dc3545;
+            padding: 10px;
+            background-color: #fff5f5;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎨 AI 图片生成器</h1>
+    <p>输入描述，让智能体为你生成图片</p>
+    
+    <textarea id="promptInput" placeholder="例如：一只在太空中弹吉他的猫，赛博朋克风格..."></textarea>
+    <br>
+    <button id="generateBtn" onclick="callAgent()">生成图片</button>
+
+    <div id="result-area">
+        <span style="color: #aaa;">图片将在这里显示</span>
+    </div>
+</div>
+
+<script>
+    // 配置信息
+    const APP_ID = '934cc95a51ba400cb7fecf156891f6f6';
+    const API_KEY = 'sk-400fabd5d89545499e4ca71d4b6d117f';
+    
+    async function callAgent() {
+        const prompt = document.getElementById('promptInput').value.trim();
+        const btn = document.getElementById('generateBtn');
+        const resultArea = document.getElementById('result-area');
+
+        if (!prompt) {
+            alert('请输入图片描述！');
+            return;
+        }
+
+        // 设置加载状态
+        btn.disabled = true;
+        btn.textContent = '生成中...';
+        resultArea.innerHTML = '<div class="loading">正在调用智能体生成图片，请稍候...</div>';
+
+        try {
+            // 构建请求 URL (阿里云百炼 App 接口)
+            const url = `https://dashscope.aliyuncs.com/api/v1/apps/${APP_ID}/completion`;
+
+            // 发起请求
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${API_KEY}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    input: {
+                        prompt: prompt
+                    },
+                    parameters: {
+                        incremental_output: false // 关闭流式输出，一次性获取结果方便处理图片
+                    },
+                    debug: {}
+                })
+            });
+
+            if (!response.ok) {
+                const errData = await response.json();
+                throw new Error(errData.message || '网络请求失败');
+            }
+
+            const data = await response.json();
+            
+            // 解析返回的数据
+            // 通常智能体生成的图片会以 Markdown 格式返回： ![image](https://...)
+            // 或者直接在文本中包含 URL
+            const outputText = data.output.text;
+            
+            console.log("Agent Response:", outputText); // 方便调试查看原始返回
+
+            // 尝试提取 Markdown 图片链接
+            const imgRegex = /!\[.*?\]\((.*?)\)/;
+            const match = outputText.match(imgRegex);
+
+            if (match && match[1]) {
+                const imageUrl = match[1];
+                resultArea.innerHTML = `<img src="${imageUrl}" alt="AI生成的图片">`;
+            } else {
+                // 如果没有检测到 Markdown 图片格式，直接显示文本 (可能是报错或拒绝生成)
+                resultArea.innerHTML = `<div class="error">未能解析到图片，智能体返回：<br>${outputText}</div>`;
+            }
+
+        } catch (error) {
+            console.error(error);
+            resultArea.innerHTML = `<div class="error">出错了：${error.message}<br>请检查控制台(F12)获取更多信息。</div>`;
+        } finally {
+            // 恢复按钮状态
+            btn.disabled = false;
+            btn.textContent = '生成图片';
+        }
+    }
+</script>
+
+</body>
+</html>
